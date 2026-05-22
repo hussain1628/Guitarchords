@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0d0d1f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Find guitar chords for any song — auto-transposed to eliminate bar chords">
+  <title>ChordFinder</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <style>
+    /* ============================================================
+       DESIGN TOKENS
+    ============================================================ */
+    :root {
+      --bg: #0d0d1f;
+      --bg2: #141428;
+      --card: #1a1a35;
+      --card2: #202040;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --primary: #7c3aed;
+      --primary-light: #a78bfa;
+      --primary-glow: rgba(124,58,237,0.35);
+      --blue: #3b82f6;
+      --blue-glow: rgba(59,130,246,0.35);
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --green-glow: rgba(16,185,129,0.3);
+      --red: #ef4444;
+      --red-glow: rgba(239,68,68,0.3);
+      --amber: #f59e0b;
+      --text: #f0f0ff;
+      --text2: #9b9bc0;
+      --text3: #5f5f80;
+      --chord-color: #c4b5fd;
+      --chord-bg: rgba(196,181,253,0.08);
+      --gradient: linear-gradient(135deg, #7c3aed 0%, #3b82f6 100%);
+      --gradient-shazam: linear-gradient(135deg, #1d4ed8 0%, #0891b2 100%);
+      --gradient-red: linear-gradient(135deg, #ef4444, #dc2626);
+      --shadow-lg: 0 25px 80px rgba(0,0,0,0.6);
+      --shadow-glow: 0 8px 32px var(--primary-glow);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --radius-pill: 999px;
+    }
+
+    /* ============================================================
+       RESET & BASE
+    ============================================================ */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      line-height: 1.5;
+    }
+    button { font-family: inherit; cursor: pointer; border: none; outline: none; }
+    input  { font-family: inherit; outline: none; border: none; }
+    a { color: inherit; text-decoration: none; }
+
+    /* ============================================================
+       APP SHELL
+    ============================================================ */
+    #app {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* ============================================================
+       SCREENS — slide in/out
+    ============================================================ */
+    .screen {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      transition: transform 0.38s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease;
+      will-change: transform, opacity;
+    }
+    .screen.hidden          { transform: translateX(105%); opacity: 0; pointer-events: none; }
+    .screen.slide-out-left  { transform: translateX(-40%);  opacity: 0; pointer-events: none; }
+
+    /* ============================================================
+       ████  SEARCH SCREEN  ████
+    ============================================================ */
+    #search-screen {
+      display: flex;
+      flex-direction: column;
+      padding: 0 20px 40px;
+      background: var(--bg);
+    }
+
+    /* ── Hero header ── */
+    .hero {
+      padding: 64px 0 36px;
+      text-align: center;
+    }
+    .hero-logo {
+      width: 88px; height: 88px;
+      background: var(--gradient);
+      border-radius: 28px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 38px;
+      margin: 0 auto 18px;
+      box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255,255,255,0.15);
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+    .hero-name {
+      font-size: 30px; font-weight: 800; letter-spacing: -0.5px;
+      background: var(--gradient);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-tag {
+      font-size: 13px; color: var(--text2); margin-top: 6px;
+    }
+
+    /* ── Search field ── */
+    .search-wrap {
+      position: relative;
+      background: var(--card);
+      border: 1.5px solid var(--border2);
+      border-radius: var(--radius);
+      display: flex; align-items: center;
+      padding: 4px 4px 4px 16px;
+      gap: 10px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      margin-bottom: 12px;
+    }
+    .search-wrap:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .search-wrap i.fa-search {
+      color: var(--text3); font-size: 16px; flex-shrink: 0;
+    }
+    #search-input {
+      flex: 1; background: transparent;
+      color: var(--text); font-size: 15px; padding: 12px 0;
+    }
+    #search-input::placeholder { color: var(--text3); }
+
+    .icon-btn {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; flex-shrink: 0;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.93); }
+
+    #mic-btn {
+      background: var(--gradient);
+      color: white;
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+    #mic-btn.recording {
+      background: var(--gradient-red);
+      box-shadow: 0 4px 14px var(--red-glow);
+      animation: pulse-btn 0.8s ease-in-out infinite;
+    }
+    @keyframes pulse-btn {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.08); }
+    }
+
+    /* ── Find Chords button ── */
+    .primary-btn {
+      width: 100%; padding: 15px;
+      background: var(--gradient);
+      border-radius: var(--radius);
+      color: white; font-size: 15px; font-weight: 600;
+      letter-spacing: 0.2px;
+      box-shadow: var(--shadow-glow);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      margin-bottom: 28px;
+    }
+    .primary-btn:hover  { transform: translateY(-2px); box-shadow: 0 12px 36px var(--primary-glow); }
+    .primary-btn:active { transform: translateY(0); opacity: 0.85; }
+    .primary-btn i { margin-right: 8px; }
+
+    /* ── Divider ── */
+    .divider {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 22px;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .divider span { font-size: 12px; color: var(--text3); white-space: nowrap; }
+
+    /* ── Shazam button ── */
+    .shazam-center { text-align: center; margin-bottom: 36px; }
+    .shazam-ring-wrap {
+      position: relative;
+      width: 110px; height: 110px; margin: 0 auto 14px;
+    }
+    .shazam-pulse {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(29,78,216,0.15);
+      animation: shazam-ripple 2.2s ease-out infinite;
+    }
+    .shazam-pulse:nth-child(2) { animation-delay: 0.7s; }
+    .shazam-pulse:nth-child(3) { animation-delay: 1.4s; }
+    @keyframes shazam-ripple {
+      0%   { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.4);  opacity: 0; }
+    }
+    #shazam-btn {
+      position: absolute; inset: 14px;
+      border-radius: 50%;
+      background: var(--gradient-shazam);
+      color: white;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 3px;
+      box-shadow: 0 8px 28px var(--blue-glow);
+      transition: transform 0.15s, box-shadow 0.15s;
+      border: 2px solid rgba(255,255,255,0.15);
+    }
+    #shazam-btn:hover { transform: scale(1.05); box-shadow: 0 12px 40px var(--blue-glow); }
+    #shazam-btn i { font-size: 26px; }
+    #shazam-btn span { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .shazam-label { font-size: 13px; color: var(--text2); }
+
+    /* ── Recent searches ── */
+    .section-header {
+      font-size: 11px; font-weight: 700; color: var(--text3);
+      text-transform: uppercase; letter-spacing: 1.2px;
+      margin-bottom: 12px;
+    }
+    .recent-list { display: flex; flex-direction: column; gap: 8px; }
+    .recent-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 13px 16px;
+      background: var(--card);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .recent-item:hover { background: var(--card2); border-color: var(--border2); }
+    .recent-icon { color: var(--text3); font-size: 14px; flex-shrink: 0; }
+    .recent-info { flex: 1; overflow: hidden; }
+    .recent-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .recent-artist { font-size: 12px; color: var(--text3); }
+    .recent-chevron { color: var(--text3); font-size: 11px; }
+
+    /* ============================================================
+       ████  LOADING SCREEN  ████
+    ============================================================ */
+    #loading-screen {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: var(--bg);
+      gap: 20px;
+    }
+    .loader-ring {
+      width: 72px; height: 72px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-right-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-icon {
+      position: absolute;
+      font-size: 26px;
+    }
+    .loader-ring-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    #load-title { font-size: 18px; font-weight: 700; text-align: center; }
+    #load-sub   { font-size: 13px; color: var(--text2); text-align: center; max-width: 260px; }
+    .loading-dots { display: flex; gap: 7px; }
+    .loading-dots span {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--primary);
+      animation: dot-bounce 1.4s ease-in-out infinite;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; background: var(--blue); }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; background: var(--cyan); }
+    @keyframes dot-bounce {
+      0%,80%,100% { transform: scale(0.6); opacity: 0.4; }
+      40%          { transform: scale(1.1); opacity: 1;   }
+    }
+
+    /* ============================================================
+       ████  RESULTS SCREEN  ████
+    ============================================================ */
+    #results-screen {
+      display: flex; flex-direction: column;
+      background: var(--bg);
+      padding-bottom: 60px;
+    }
+
+    /* ── Results header ── */
+    .results-hero {
+      background: linear-gradient(180deg, var(--bg2) 0%, var(--bg) 100%);
+      padding: 54px 20px 24px;
+    }
+    .results-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .back-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      color: var(--text); font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.12); }
+    .results-actions { display: flex; gap: 8px; }
+    .action-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      color: var(--text); font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .action-btn:hover { background: rgba(255,255,255,0.12); }
+
+    #result-title  { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2; margin-bottom: 4px; }
+    #result-artist { font-size: 15px; color: var(--text2); margin-bottom: 14px; }
+
+    /* ── Key badges ── */
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: var(--radius-pill);
+      font-size: 12px; font-weight: 600;
+    }
+    .badge-original   { background: rgba(148,163,184,0.12); color: var(--text2); }
+    .badge-transposed { background: rgba(124,58,237,0.18); color: var(--primary-light); }
+    .badge-ok         { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+
+    /* ── Info banners ── */
+    .info-banner {
+      margin: 0 20px 18px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: flex; align-items: flex-start; gap: 10px;
+      line-height: 1.5;
+    }
+    .info-banner i { flex-shrink: 0; margin-top: 1px; }
+    .banner-purple { background: rgba(124,58,237,0.12); border: 1px solid rgba(124,58,237,0.22); color: var(--primary-light); }
+    .banner-green  { background: rgba(16,185,129,0.1);  border: 1px solid rgba(16,185,129,0.22); color: #6ee7b7; }
+    .banner-red    { background: rgba(239,68,68,0.1);   border: 1px solid rgba(239,68,68,0.22);  color: #fca5a5; }
+
+    /* ── Chords chip row ── */
+    .results-section { padding: 0 20px; margin-bottom: 22px; }
+    .chord-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 6px 14px; border-radius: var(--radius-pill);
+      background: var(--chord-bg);
+      border: 1.5px solid rgba(196,181,253,0.2);
+      color: var(--chord-color); font-size: 14px; font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .chip.bar-chord {
+      background: rgba(239,68,68,0.08);
+      border-color: rgba(239,68,68,0.3);
+      color: #fca5a5;
+      text-decoration: line-through;
+      opacity: 0.7;
+    }
+
+    /* ── Lyrics ── */
+    .lyrics-wrap { padding: 0 20px; }
+    .section-label {
+      font-size: 11px; font-weight: 700; color: var(--primary-light);
+      text-transform: uppercase; letter-spacing: 1.2px;
+      margin: 24px 0 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .lyric-block { margin-bottom: 6px; }
+    .chord-row {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px; font-weight: 600;
+      color: var(--chord-color);
+      letter-spacing: 0.5px;
+      white-space: pre;
+      line-height: 1.7;
+    }
+    .lyric-row {
+      font-size: 14px; color: var(--text); line-height: 1.7;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .lyric-spacer { height: 12px; }
+
+    /* ============================================================
+       ████  LISTENING SCREEN (Shazam mode)  ████
+    ============================================================ */
+    #listening-screen {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at 50% 40%, #0c1b4a 0%, var(--bg) 68%);
+      gap: 0;
+      padding: 40px 20px;
+    }
+    .listen-ring-wrap {
+      position: relative;
+      width: 240px; height: 240px;
+      margin-bottom: 44px;
+    }
+    .listen-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 1.5px solid rgba(59,130,246,0.25);
+      animation: listen-ripple 2.4s ease-out infinite;
+    }
+    .listen-ring:nth-child(2) { inset: 22px; animation-delay: 0.6s; }
+    .listen-ring:nth-child(3) { inset: 44px; animation-delay: 1.2s; }
+    @keyframes listen-ripple {
+      0%   { opacity: 0.9; transform: scale(0.92); }
+      100% { opacity: 0;   transform: scale(1.12); }
+    }
+    .listen-center {
+      position: absolute; inset: 66px;
+      border-radius: 50%;
+      background: var(--gradient-shazam);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 46px;
+      box-shadow: 0 0 60px rgba(29,78,216,0.5);
+      border: 2px solid rgba(255,255,255,0.12);
+    }
+    .listen-title  { font-size: 24px; font-weight: 800; margin-bottom: 10px; text-align: center; }
+    #listen-status { font-size: 14px; color: var(--text2); margin-bottom: 44px; text-align: center; }
+    .listen-waveform {
+      display: flex; align-items: center; gap: 4px;
+      height: 40px; margin-bottom: 44px;
+    }
+    .wave-bar {
+      width: 4px; border-radius: 3px;
+      background: var(--gradient-shazam);
+      animation: wave-anim 1.2s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(1)  { height: 14px; animation-delay: 0s; }
+    .wave-bar:nth-child(2)  { height: 28px; animation-delay: 0.1s; }
+    .wave-bar:nth-child(3)  { height: 38px; animation-delay: 0.2s; }
+    .wave-bar:nth-child(4)  { height: 22px; animation-delay: 0.3s; }
+    .wave-bar:nth-child(5)  { height: 34px; animation-delay: 0.15s; }
+    .wave-bar:nth-child(6)  { height: 18px; animation-delay: 0.25s; }
+    .wave-bar:nth-child(7)  { height: 30px; animation-delay: 0.05s; }
+    .wave-bar:nth-child(8)  { height: 12px; animation-delay: 0.35s; }
+    @keyframes wave-anim {
+      0%,100% { transform: scaleY(0.4); opacity: 0.5; }
+      50%      { transform: scaleY(1);   opacity: 1;   }
+    }
+    .cancel-btn {
+      padding: 12px 40px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border2);
+      color: var(--text); font-size: 15px; font-weight: 500;
+      transition: background 0.15s;
+    }
+    .cancel-btn:hover { background: rgba(255,255,255,0.14); }
+
+    /* ============================================================
+       ████  VOICE INPUT OVERLAY  ████
+    ============================================================ */
+    #voice-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(16px);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 20px;
+      transition: opacity 0.25s;
+    }
+    #voice-overlay.hidden { opacity: 0; pointer-events: none; }
+    .voice-anim {
+      width: 130px; height: 130px; border-radius: 50%;
+      background: var(--gradient-red);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 54px;
+      box-shadow: 0 0 60px var(--red-glow);
+      animation: pulse-btn 1s ease-in-out infinite;
+    }
+    .voice-label    { font-size: 20px; font-weight: 700; text-align: center; }
+    #voice-result   { font-size: 15px; color: var(--primary-light); font-style: italic; min-height: 22px; text-align: center; max-width: 300px; }
+    #voice-cancel   {
+      padding: 11px 32px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.1);
+      border: 1px solid var(--border2);
+      color: var(--text); font-size: 14px;
+    }
+
+    /* ============================================================
+       ████  TOAST  ████
+    ============================================================ */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card2); border: 1px solid var(--border2);
+      border-radius: 14px; padding: 13px 22px;
+      font-size: 14px; font-weight: 500;
+      box-shadow: var(--shadow-lg); z-index: 300;
+      max-width: 320px; text-align: center;
+      transition: transform 0.32s cubic-bezier(0.4,0,0.2,1), opacity 0.25s;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #toast.show   { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.error  { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+    #toast.success{ border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+    #toast.info   { border-color: rgba(124,58,237,0.4); color: var(--primary-light); }
+
+    /* ============================================================
+       SCROLLBAR
+    ============================================================ */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    /* ============================================================
+       UTILITY
+    ============================================================ */
+    .hidden { display: none !important; }
+    .mt4  { margin-top: 4px; }
+    .mt8  { margin-top: 8px; }
+    .mt16 { margin-top: 16px; }
+
+    /* ── Transpose controls on results ── */
+    .transpose-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 20px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .transpose-label { font-size: 13px; color: var(--text2); flex: 1; }
+    .transpose-count { font-size: 15px; font-weight: 700; color: var(--primary-light); min-width: 70px; text-align: center; }
+    .t-btn {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--card2); border: 1px solid var(--border2);
+      color: var(--text); font-size: 16px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .t-btn:hover { background: rgba(124,58,237,0.25); }
+  </style>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ══════════════════════════════════════════
+       SEARCH SCREEN
+  ══════════════════════════════════════════ -->
+  <div id="search-screen" class="screen">
+    <div class="hero">
+      <div class="hero-logo">🎸</div>
+      <div class="hero-name">ChordFinder</div>
+      <div class="hero-tag">Instant chords · No bar chords · Any song</div>
+    </div>
+
+    <div class="search-wrap">
+      <i class="fas fa-search"></i>
+      <input id="search-input" type="search" placeholder="Song name or artist…" autocomplete="off" spellcheck="false">
+      <button id="mic-btn" class="icon-btn" title="Voice search">
+        <i class="fas fa-microphone"></i>
+      </button>
+    </div>
+
+    <button class="primary-btn" id="find-btn">
+      <i class="fas fa-guitar"></i> Find Chords
+    </button>
+
+    <div class="divider"><span>or tap to identify a playing song</span></div>
+
+    <div class="shazam-center">
+      <div class="shazam-ring-wrap">
+        <div class="shazam-pulse"></div>
+        <div class="shazam-pulse"></div>
+        <div class="shazam-pulse"></div>
+        <button id="shazam-btn">
+          <i class="fas fa-music"></i>
+          <span>Listen</span>
+        </button>
+      </div>
+      <div class="shazam-label">Identify song playing around you</div>
+    </div>
+
+    <div id="recent-box">
+      <div class="section-header">Recent</div>
+      <div class="recent-list" id="recent-list"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       LOADING SCREEN
+  ══════════════════════════════════════════ -->
+  <div id="loading-screen" class="screen hidden">
+    <div class="loader-ring-wrap">
+      <div class="loader-ring"></div>
+      <span class="loader-icon">🎵</span>
+    </div>
+    <div id="load-title">Finding chords…</div>
+    <div id="load-sub">Searching Ultimate Guitar</div>
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       RESULTS SCREEN
+  ══════════════════════════════════════════ -->
+  <div id="results-screen" class="screen hidden">
+
+    <div class="results-hero">
+      <div class="results-topbar">
+        <button class="back-btn" id="back-btn"><i class="fas fa-arrow-left"></i></button>
+        <div class="results-actions">
+          <button class="action-btn" id="share-btn" title="Share"><i class="fas fa-share-nodes"></i></button>
+          <button class="action-btn" id="ug-btn" title="View on Ultimate Guitar"><i class="fab fa-guitar"></i></button>
+        </div>
+      </div>
+      <div id="result-title">Song Title</div>
+      <div id="result-artist">Artist</div>
+      <div class="badges" id="key-badges"></div>
+    </div>
+
+    <!-- Info banner -->
+    <div id="info-banner"></div>
+
+    <!-- Manual transpose controls -->
+    <div class="transpose-bar">
+      <span class="transpose-label"><i class="fas fa-sliders"></i> Manual adjust</span>
+      <button class="t-btn" id="t-down">−</button>
+      <span class="transpose-count" id="t-count">±0</span>
+      <button class="t-btn" id="t-up">+</button>
+    </div>
+
+    <!-- Chord chips -->
+    <div class="results-section">
+      <div class="section-header">Chords in this key</div>
+      <div class="chord-chips" id="chord-chips"></div>
+    </div>
+
+    <!-- Lyrics + chords -->
+    <div class="lyrics-wrap" id="lyrics-wrap"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       LISTENING SCREEN
+  ══════════════════════════════════════════ -->
+  <div id="listening-screen" class="screen hidden">
+    <div class="listen-ring-wrap">
+      <div class="listen-ring"></div>
+      <div class="listen-ring"></div>
+      <div class="listen-ring"></div>
+      <div class="listen-center">🎵</div>
+    </div>
+    <div class="listen-title">Listening…</div>
+    <div id="listen-status">Hold your phone near the music</div>
+    <div class="listen-waveform">
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+    </div>
+    <button class="cancel-btn" id="cancel-listen-btn">Cancel</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       VOICE OVERLAY
+  ══════════════════════════════════════════ -->
+  <div id="voice-overlay" class="hidden">
+    <div class="voice-anim">🎤</div>
+    <div class="voice-label">Say the song name…</div>
+    <div id="voice-result"></div>
+    <button id="voice-cancel">Cancel</button>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+</div><!-- #app -->
+
+<!-- ============================================================
+     JAVASCRIPT — Chord Engine + App Logic
+============================================================ -->
+<script>
+'use strict';
+
+/* ─────────────────────────────────────────────
+   CHORD THEORY ENGINE
+───────────────────────────────────────────── */
+
+const CHROMATIC = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+const FLAT_TO_SHARP = {
+  Db:'C#', Eb:'D#', Fb:'E', Gb:'F#', Ab:'G#', Bb:'A#', Cb:'B'
+};
+const SHARP_TO_FLAT = {
+  'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb'
+};
+
+// Root notes that have beginner-friendly OPEN voicings on guitar.
+// F is explicitly included per user requirement.
+const OPEN_ROOTS = new Set(['A','C','D','E','F','G']);
+
+// Specific chords that have open voicings despite a "sharp/B" root
+const OPEN_EXCEPTIONS = new Set(['B7','Bmaj7','B7sus4','B7sus2']);
+
+function normalizeRoot(r) {
+  return FLAT_TO_SHARP[r] || r;
+}
+
+function parseChord(chord) {
+  if (!chord || typeof chord !== 'string') return null;
+  chord = chord.trim().replace(/♯/g,'#').replace(/♭/g,'b');
+  const m = chord.match(/^([A-G][#b]?)(.*)$/);
+  if (!m) return null;
+  return { root: m[1], quality: m[2] || '', full: chord };
+}
+
+function isBarChord(chord) {
+  if (!chord) return false;
+  chord = chord.trim();
+  if (OPEN_EXCEPTIONS.has(chord)) return false;
+  const p = parseChord(chord);
+  if (!p) return false;
+  const nr = normalizeRoot(p.root);
+  return !OPEN_ROOTS.has(nr);
+}
+
+function rootIndex(root) {
+  const nr = normalizeRoot(root);
+  return CHROMATIC.indexOf(nr);
+}
+
+function transposeRoot(root, n, flats = false) {
+  const i = rootIndex(root);
+  if (i === -1) return root;
+  const ni = ((i + n) % 12 + 12) % 12;
+  const sharp = CHROMATIC[ni];
+  return (flats && SHARP_TO_FLAT[sharp]) ? SHARP_TO_FLAT[sharp] : sharp;
+}
+
+function transposeChord(chord, n, flats = false) {
+  if (!chord) return chord;
+  chord = chord.trim();
+  // Preserve slash chords (e.g. Am/E)
+  const slashIdx = chord.lastIndexOf('/');
+  if (slashIdx > 0) {
+    const base = chord.slice(0, slashIdx);
+    const bass = chord.slice(slashIdx + 1);
+    const tBase = transposeChord(base, n, flats);
+    const tBass = transposeRoot(bass, n, flats);
+    return `${tBase}/${tBass}`;
+  }
+  const p = parseChord(chord);
+  if (!p) return chord;
+  const newRoot = transposeRoot(p.root, n, flats);
+  return newRoot + p.quality;
+}
+
+// Returns { semitones, chords } or null if impossible
+function findBestTransposition(uniqueChords) {
+  if (!uniqueChords.length) return { semitones: 0, chords: [] };
+  for (let i = 0; i < 12; i++) {
+    const t = uniqueChords.map(c => transposeChord(c, i));
+    if (!t.some(c => isBarChord(c))) return { semitones: i, chords: t };
+  }
+  return null; // truly impossible
+}
+
+/* ─────────────────────────────────────────────
+   CONTENT RENDERING
+───────────────────────────────────────────── */
+
+// Regex to find chord tokens inside [...]
+const CHORD_RE = /\[([A-G][#b]?(?:[^[\]]*)?)\]/g;
+// Section header regex
+const SECTION_RE = /^\[(?:Verse|Chorus|Bridge|Intro|Outro|Pre-?Chorus|Hook|Refrain|Interlude|Solo|Breakdown|Tag|Coda)[^\]]*\]$/i;
+
+function extractChordsFromContent(content) {
+  const found = [];
+  const seen = new Set();
+  let m;
+  const re = new RegExp(CHORD_RE.source, 'g');
+  while ((m = re.exec(content)) !== null) {
+    const ch = m[1].trim();
+    if (parseChord(ch) && !seen.has(ch)) { seen.add(ch); found.push(ch); }
+  }
+  return found;
+}
+
+function applyTranspositionToContent(content, n) {
+  if (n === 0) return content;
+  return content.replace(new RegExp(CHORD_RE.source,'g'), (match, chord) => {
+    const p = parseChord(chord.trim());
+    return p ? `[${transposeChord(chord.trim(), n)}]` : match;
+  });
+}
+
+function renderContent(content) {
+  const lines = content.split('\n');
+  let html = '';
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+
+    // blank line
+    if (!line.trim()) { html += '<div class="lyric-spacer"></div>'; continue; }
+
+    // section header like [Chorus]
+    if (SECTION_RE.test(line.trim())) {
+      html += `<div class="section-label">${line.trim().replace(/[\[\]]/g,'')}</div>`;
+      continue;
+    }
+
+    // Does the line contain chords?
+    if (/\[[A-G][#b]?[^\]]*\]/.test(line)) {
+      // Build parallel chord / lyric strings maintaining column alignment
+      let chordStr = '';
+      let lyricStr = '';
+      let col = 0;
+
+      // Split into alternating non-chord and chord segments
+      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/);
+      for (const seg of parts) {
+        const cm = seg.match(/^\[([A-G][#b]?[^\]]*)\]$/);
+        if (cm) {
+          // It's a chord
+          const ch = cm[1];
+          // Pad chord row to current lyric column
+          while (chordStr.length < col) chordStr += ' ';
+          chordStr += ch;
+        } else {
+          // It's lyric text
+          const padLen = Math.max(0, chordStr.length - lyricStr.length);
+          lyricStr += ' '.repeat(padLen) + seg;
+          col = lyricStr.length;
+        }
+      }
+
+      html += '<div class="lyric-block">';
+      if (chordStr.trim()) html += `<div class="chord-row">${esc(chordStr)}</div>`;
+      if (lyricStr.trim()) html += `<div class="lyric-row">${esc(lyricStr)}</div>`;
+      html += '</div>';
+    } else {
+      html += `<div class="lyric-row">${esc(line)}</div>`;
+    }
+  }
+  return html;
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ─────────────────────────────────────────────
+   ULTIMATE GUITAR INTEGRATION
+───────────────────────────────────────────── */
+
+const PROXY = 'https://api.allorigins.win/raw?url=';
+
+async function ugSearch(query) {
+  const url = `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(query)}&type=300`;
+  try {
+    const r = await fetchWithTimeout(`${PROXY}${encodeURIComponent(url)}`, 9000);
+    if (!r.ok) return null;
+    const html = await r.text();
+
+    // UG bakes its data as JSON in a <div data-content="..."> attribute
+    const m = html.match(/data-content="([^"]{20,})"/);
+    if (!m) return null;
+    const data = JSON.parse(m[1].replace(/&quot;/g,'"').replace(/&#039;/g,"'"));
+    const results = data?.store?.Page?.data?.results || [];
+
+    // Pick first "Chords" type tab
+    const tab = results.find(r => r.type === 'Chords' && r.tab_url) ||
+                results.find(r => r.tab_url);
+    return tab ? { tabUrl: tab.tab_url, title: tab.song_name, artist: tab.artist_name } : null;
+  } catch (e) {
+    console.warn('UG search error:', e);
+    return null;
+  }
+}
+
+async function ugFetchTab(tabUrl) {
+  try {
+    const r = await fetchWithTimeout(`${PROXY}${encodeURIComponent(tabUrl)}`, 9000);
+    if (!r.ok) return null;
+    const html = await r.text();
+
+    // Extract embedded JSON
+    const m = html.match(/window\.UGAPP\s*=\s*(\{[\s\S]+?\});\s*<\/script>/);
+    if (!m) return null;
+    const app = JSON.parse(m[1]);
+    const page = app?.store?.Page?.data;
+    const content = page?.tab_view?.wiki_tab?.content;
+    const tab     = page?.tab;
+    if (!content || !tab) return null;
+
+    return {
+      title:   tab.song_name,
+      artist:  tab.artist_name,
+      key:     tab.tonality_name || '',
+      tabUrl,
+      content: ugCleanContent(content)
+    };
+  } catch (e) {
+    console.warn('UG tab error:', e);
+    return null;
+  }
+}
+
+// UG content uses [ch]Chord[/ch] and [tab]...[/tab] tags — normalise them
+function ugCleanContent(raw) {
+  return raw
+    .replace(/\[ch\](.*?)\[\/ch\]/g, (_, ch) => `[${ch.trim()}]`)
+    .replace(/\[tab\]([\s\S]*?)\[\/tab\]/g, '$1')
+    .replace(/\r\n/g, '\n');
+}
+
+function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(id));
+}
+
+/* ─────────────────────────────────────────────
+   SAMPLE / DEMO SONGS  (instant fallback)
+───────────────────────────────────────────── */
+
+const DEMO_SONGS = [
+  {
+    keywords: ['wonderwall','oasis'],
+    title: 'Wonderwall', artist: 'Oasis', key: 'Em',
+    content: `[Intro]
+[Em7]   [G]   [Dsus4]   [A7sus4]
+
+[Verse 1]
+[Em7]Today is [G]gonna be the [Dsus4]day
+That they're [A7sus4]gonna throw it back to [Em7]you
+[Em7]By now you [G]shoulda somehow re[Dsus4]alised
+What you [A7sus4]gotta [Em7]do
+[Em7]I don't be[G]lieve that [Dsus4]anybody
+Feels the [A7sus4]way I do about you [Em7]now
+
+[Verse 2]
+[Em7]Backbeat the [G]word is on the [Dsus4]street
+That the [A7sus4]fire in your heart is [Em7]out
+[Em7]I'm sure you've [G]heard it all be[Dsus4]fore
+But you [A7sus4]never really had a [Em7]doubt
+
+[Chorus]
+[C]And all the [G]roads we have to [Am]walk are [F]winding
+[C]And all the [G]lights that lead us [Am]there are [F]blinding
+[C]There are many [G]things that I would [Am]like to [F]say to you
+But I don't know [G]how
+
+[Outro]
+[Em7]   [G]   [Dsus4]   [A7sus4]   [Em7]`
+  },
+  {
+    keywords: ['let her go','passenger'],
+    title: 'Let Her Go', artist: 'Passenger', key: 'G',
+    content: `[Intro]
+[G]   [D]   [Em]   [C]   [G]   [D]   [C]
+
+[Verse 1]
+[G]Well you only need the [D]light when it's burning [Em]low
+Only miss the [C]sun when it starts to [G]snow
+Only know you [D]love her when you let her [Em]go
+[C]
+
+[Pre-Chorus]
+[Em]Staring at the [C]bottom of your [G]glass
+Hoping one day you'll make a [D]dream last
+But [Em]dreams come slow and they [C]go so [G]fast
+You see her when you [D]close your eyes
+[Em]Maybe one day you'll under[C]stand why
+[G]Everything you touch surely [D]dies
+
+[Chorus]
+[G]But you only need the [D]light when it's burning [Em]low
+Only miss the [C]sun when it starts to [G]snow
+Only know you [D]love her when you let her [Em]go
+Only know you've been [C]high when you're feeling [G]low
+Only hate the [D]road when you're missing [Em]home
+Only know you [C]love her when you let her [G]go
+And you let her [D]go`
+  },
+  {
+    keywords: ['hotel california','eagles'],
+    title: 'Hotel California', artist: 'Eagles', key: 'Bm',
+    content: `[Verse 1]
+[Bm]On a dark desert [F#]highway, [A]cool wind in my [E]hair
+[G]Warm smell of colitas [D]rising up through the [Em]air
+[F#]Up ahead in the distance, [Bm]I saw a shimmering [F#]light
+[A]My head grew heavy and my [E]sight grew dim
+[G]I had to stop for the [D]night
+
+[Verse 2]
+[Bm]There she stood in the [F#]doorway
+[A]I heard the mission [E]bell
+[G]And I was thinking to myself
+[D]This could be heaven or this could be [Em]hell
+[F#]Then she lit up a [Bm]candle, and she [F#]showed me the way
+[A]There were voices down the [E]corridor
+[G]I thought I heard them [D]say
+
+[Chorus]
+[G]Welcome to the [D]Hotel Cali[Em]fornia
+Such a [Bm]lovely place, such a [Bm]lovely face
+[G]Plenty of room at the [D]Hotel Cali[Em]fornia
+Any [F#]time of year, you can [F#]find it here`
+  },
+  {
+    keywords: ['knocking on heaven','bob dylan','knockin'],
+    title: "Knockin' on Heaven's Door", artist: "Bob Dylan", key: 'G',
+    content: `[Verse 1]
+[G]Mama, take this [D]badge off of [Am]me
+[G]I can't use it [D]anymore
+[G]It's getting [D]dark, too dark to [Am]see
+[G]I feel I'm [D]knockin' on heaven's [G]door [D]
+
+[Chorus]
+[G]Knock, knock, knock[D]in' on heaven's [Am]door
+[G]Knock, knock, knock[D]in' on heaven's [G]door [D]
+[G]Knock, knock, knock[D]in' on heaven's [Am]door
+[G]Knock, knock, knock[D]in' on heaven's [G]door [D]
+
+[Verse 2]
+[G]Mama, put my [D]guns in the [Am]ground
+[G]I can't shoot them [D]anymore
+[G]That long black [D]cloud is coming [Am]down
+[G]I feel I'm [D]knockin' on heaven's [G]door [D]`
+  },
+  {
+    keywords: ['stand by me','ben e king','ben e. king'],
+    title: 'Stand By Me', artist: 'Ben E. King', key: 'A',
+    content: `[Verse 1]
+[A]When the night has come
+And the land is [F#m]dark
+And the moon is the [D]only light we'll [E]see
+[A]No I won't be afraid
+No I [F#m]won't be afraid
+Just as [D]long as you stand, stand by [E]me   [A]
+
+[Chorus]
+So [A]darling, darling stand by [F#m]me
+Oh stand [D]by me, oh [E]stand, stand by [A]me, stand by me
+
+[Verse 2]
+[A]If the sky that we look upon
+Should [F#m]tumble and fall
+Or the [D]mountains should crumble to the [E]sea
+[A]I won't cry, I won't cry
+No, I [F#m]won't shed a tear
+Just as [D]long as you stand, stand by [E]me   [A]`
+  },
+  {
+    keywords: ['house of the rising sun','animals'],
+    title: 'House of the Rising Sun', artist: 'The Animals', key: 'Am',
+    content: `[Verse 1]
+[Am]There is a [C]house in [D]New Orleans
+They [F]call the Rising [Am]Sun
+[Am]And it's been the [C]ruin of [E]many a poor boy
+And [Am]God, I [E]know I'm [Am]one [E]
+
+[Verse 2]
+[Am]My mother [C]was a [D]tailor
+She [F]sewed my new blue [Am]jeans
+[Am]My father was a [C]gambling [E]man
+Down [Am]in New Or[E]leans [Am] [E]
+
+[Verse 3]
+[Am]Now the only [C]thing a [D]gambler needs
+Is a [F]suitcase and a [Am]trunk
+[Am]And the only time he's [C]satisfied
+Is [E]when he's all a[Am]drunk [E]`
+  },
+  {
+    keywords: ['blackbird','beatles'],
+    title: 'Blackbird', artist: 'The Beatles', key: 'G',
+    content: `[Verse 1]
+[G]Blackbird [Am]singing in the [G]dead of [Em]night
+[C]Take these [Cmaj7]broken [C7]wings and [F]learn to [Em]fly
+[Dm]All your [C]life
+[Bb]You were only [C]waiting for this moment to a[G]rise
+
+[Verse 2]
+[G]Blackbird [Am]singing in the [G]dead of [Em]night
+[C]Take these [Cmaj7]sunken [C7]eyes and [F]learn to [Em]see
+[Dm]All your [C]life
+[Bb]You were only [C]waiting for this moment to be [G]free
+
+[Chorus]
+[C]Blackbird fly [G]   [F]Blackbird fly
+[Em]Into the [Dm]light of the dark [C]black [Bb]night [C]
+
+[Outro]
+[G]Blackbird [Am]singing in the [G]dead of [Em]night
+[C]Take these [Cmaj7]broken [C7]wings and [F]learn to [Em]fly
+[Dm]All your [C]life
+[Bb]You were only [C]waiting for this moment to a[G]rise`
+  },
+  {
+    keywords: ['wish you were here','pink floyd'],
+    title: 'Wish You Were Here', artist: 'Pink Floyd', key: 'G',
+    content: `[Intro]
+[Em] [G] [Em] [G] [Em] [A] [Em] [A]
+[G] [D] [Am] [G] [D] [C]
+
+[Verse 1]
+[G]So you think you can tell [D]heaven from hell
+[Am]Blue skies from pain [G]
+Can you tell a [D]green field from a cold steel [C]rail
+A smile from a [G]veil
+Do you think you can tell [D]
+
+[Verse 2]
+[G]Did they get you to trade your heroes for ghosts
+[D]Hot ashes for trees [Am]
+Hot air for a cool [G]breeze
+Cold comfort for [D]change
+Did you exchange [C]a walk on part in the war
+For a lead role in a [G]cage [D]
+
+[Chorus]
+[C]How I wish, how I wish you were here
+[G]We're just two lost souls swimming in a fish bowl
+Year after [D]year
+[Am]Running over the same old ground
+And how we [C]found the same old fears
+Wish you were [G]here`
+  },
+  {
+    keywords: ['someone like you','adele'],
+    title: 'Someone Like You', artist: 'Adele', key: 'A',
+    content: `[Verse 1]
+[A]I heard that you're [E]settled down
+That you [F#m]found a girl and you're [D]married now
+[A]I heard that your [E]dreams came true
+Guess she [F#m]gave you things I didn't [D]give to you
+
+[Pre-Chorus]
+[A]Old friend, why are you so [E]shy?
+[F#m]Ain't like you to hold [D]back
+Or hide from the lie
+
+[Chorus]
+[A]I hate to turn up out of the blue [E]uninvited
+But I [F#m]couldn't stay away, I couldn't fight it
+I had [D]hoped you'd see my face and that you'd be reminded
+That for [A]me, it isn't over [E]
+
+[A]Never mind, I'll find [E]someone like you
+I wish [F#m]nothing but the best for [D]you two
+Don't [A]forget me, I beg, I re[E]member you said
+"Some[F#m]times it lasts in love, but some[D]times it hurts instead"`
+  },
+  {
+    keywords: ['love story','taylor swift','taylor'],
+    title: 'Love Story', artist: 'Taylor Swift', key: 'D',
+    content: `[Verse 1]
+[D]We were both young when I first saw you
+I close my [Bm]eyes and the flashback starts
+I'm standing [G]there on a balcony in summer [D]air
+[D]See the lights, see the party, the ball gowns
+See you [Bm]make your way through the crowd
+And say [G]hello, little did I know
+
+[Pre-Chorus]
+[G]That you were Romeo, you were throwing pebbles
+And my [D]daddy said, "Stay away from Juliet"
+And I was [Bm]crying on the staircase
+Begging you, [A]"Please don't go"
+
+[Chorus]
+And I said, [G]Romeo, take me somewhere we can be alone
+I'll be [D]waiting; all there's left to do is run
+You'll be the [Bm]prince and I'll be the princess
+It's a [A]love story, baby, just say [G]yes
+
+[G]Romeo, save me, they're trying to tell me how to feel
+This [D]love is difficult, but it's real
+Don't be [Bm]afraid, we'll make it out of this mess
+It's a [A]love story, baby, just say [G]yes`
+  }
+];
+
+function findDemoSong(query) {
+  const q = query.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+  const words = q.split(/\s+/);
+  let best = null, bestScore = 0;
+  for (const song of DEMO_SONGS) {
+    let score = 0;
+    for (const kw of song.keywords) {
+      if (q.includes(kw)) score += 3;
+      for (const w of words) if (kw.includes(w) && w.length > 2) score += 1;
+    }
+    if (score > bestScore) { bestScore = score; best = song; }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+/* ─────────────────────────────────────────────
+   MUSIC RECOGNITION (Shazam-like via AudD)
+───────────────────────────────────────────── */
+
+let _recorder = null, _chunks = [], _listenTimer = null;
+
+async function startListening() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _chunks = [];
+    _recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    _recorder.ondataavailable = e => { if (e.data.size) _chunks.push(e.data); };
+    _recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      setListenStatus('Identifying song…');
+      const blob = new Blob(_chunks, { type: 'audio/webm' });
+      await recognizeAudio(blob);
+    };
+    _recorder.start();
+    _listenTimer = setTimeout(() => _recorder?.state === 'recording' && _recorder.stop(), 12000);
+  } catch (e) {
+    toast('Microphone access denied', 'error');
+    goScreen('search');
+  }
+}
+
+function stopListening() {
+  clearTimeout(_listenTimer);
+  if (_recorder && _recorder.state !== 'inactive') _recorder.stop();
+  _recorder = null;
+}
+
+async function recognizeAudio(blob) {
+  try {
+    const fd = new FormData();
+    fd.append('file', blob, 'sample.webm');
+    fd.append('return', 'spotify,apple_music');
+    fd.append('api_token', 'test'); // Free AudD demo token — works for short clips
+
+    const res = await fetchWithTimeout('https://api.audd.io/', 9000, { method:'POST', body: fd });
+    const data = await res.json();
+    if (data.status === 'success' && data.result) {
+      const { title, artist } = data.result;
+      toast(`Found: ${title} — ${artist}`, 'success');
+      await findAndShow(`${title} ${artist}`);
+    } else {
+      toast("Couldn't identify the song. Try again!", 'error');
+      goScreen('search');
+    }
+  } catch (e) {
+    toast('Recognition failed. Check your connection.', 'error');
+    goScreen('search');
+  }
+}
+
+// Patch fetchWithTimeout to accept extra options
+function fetchWithTimeout(url, ms, opts = {}) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { signal: ctrl.signal, ...opts }).finally(() => clearTimeout(id));
+}
+
+/* ─────────────────────────────────────────────
+   VOICE SEARCH
+───────────────────────────────────────────── */
+
+let _recog = null;
+
+function startVoiceSearch() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Voice search not supported in this browser', 'error'); return; }
+
+  _recog = new SR();
+  _recog.lang = 'en-US'; _recog.interimResults = true; _recog.maxAlternatives = 1;
+
+  $('voice-overlay').classList.remove('hidden');
+  $('voice-result').textContent = '';
+  $('mic-btn').classList.add('recording');
+
+  _recog.onresult = e => {
+    let t = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+    $('voice-result').textContent = `"${t}"`;
+    if (e.results[e.results.length - 1].isFinal) {
+      $('search-input').value = t;
+      stopVoiceSearch();
+      setTimeout(() => findAndShow(t), 400);
+    }
+  };
+  _recog.onerror = () => { stopVoiceSearch(); toast('Voice search failed. Try typing.', 'error'); };
+  _recog.onend   = () => stopVoiceSearch();
+  _recog.start();
+}
+
+function stopVoiceSearch() {
+  if (_recog) { try { _recog.stop(); } catch(e){} _recog = null; }
+  $('voice-overlay').classList.add('hidden');
+  $('mic-btn').classList.remove('recording');
+}
+
+/* ─────────────────────────────────────────────
+   MAIN SEARCH FLOW
+───────────────────────────────────────────── */
+
+let _currentSong = null;    // { title, artist, key, content, tabUrl }
+let _autoSemitones = 0;     // auto-detected transposition
+let _manualOffset  = 0;     // user's +/- adjustment
+
+async function findAndShow(query) {
+  query = query.trim();
+  if (!query) { toast('Please enter a song name', 'error'); return; }
+
+  goScreen('loading');
+  setLoad('Finding chords…', `Searching for "${query}"`);
+
+  let song = null;
+
+  // 1. Try built-in demos (instant)
+  song = findDemoSong(query);
+
+  // 2. Try Ultimate Guitar via proxy
+  if (!song) {
+    setLoad('Searching Ultimate Guitar…', 'One moment…');
+    try {
+      const meta = await ugSearch(query);
+      if (meta) {
+        setLoad(`Found "${meta.title}"…`, 'Loading chord sheet');
+        song = await ugFetchTab(meta.tabUrl);
+        if (song) song.tabUrl = meta.tabUrl;
+      }
+    } catch(e) { console.warn(e); }
+  }
+
+  if (!song) {
+    toast('Song not found. Try adding the artist name!', 'error');
+    goScreen('search');
+    return;
+  }
+
+  _currentSong = song;
+  _manualOffset = 0;
+  processAndDisplay(song, 0);
+}
+
+function processAndDisplay(song, manualExtra) {
+  const { title, artist, key, content, tabUrl } = song;
+  const allChords = extractChordsFromContent(content);
+  const barChords = allChords.filter(isBarChord);
+
+  let autoN = 0, impossible = false;
+
+  if (barChords.length > 0) {
+    const res = findBestTransposition(allChords);
+    if (!res) { impossible = true; }
+    else { autoN = res.semitones; }
+  }
+
+  _autoSemitones = autoN;
+  const totalN = ((autoN + manualExtra) % 12 + 12) % 12;
+
+  // ── Update DOM ──
+  $('result-title').textContent  = title;
+  $('result-artist').textContent = artist;
+
+  // Key badges
+  const kb = $('key-badges');
+  kb.innerHTML = '';
+  if (key) {
+    kb.innerHTML += `<span class="badge badge-original"><i class="fas fa-music"></i> Original: ${key}</span>`;
+  }
+  if (!impossible && totalN > 0) {
+    const newKey = transposeChord(key || 'C', totalN);
+    kb.innerHTML += `<span class="badge badge-transposed"><i class="fas fa-exchange-alt"></i> Transposed: ${newKey} (+${totalN})</span>`;
+  }
+  if (!impossible && totalN === 0 && barChords.length === 0) {
+    kb.innerHTML += `<span class="badge badge-ok"><i class="fas fa-check"></i> No bar chords</span>`;
+  }
+
+  // Info banner
+  const ib = $('info-banner');
+  if (impossible) {
+    ib.innerHTML = `<div class="info-banner banner-red">
+      <i class="fas fa-circle-exclamation"></i>
+      <span><strong>This song cannot be played without bar chords.</strong> Every possible key requires at least one barre chord. Showing original chords for reference.</span>
+    </div>`;
+  } else if (totalN > 0) {
+    ib.innerHTML = `<div class="info-banner banner-purple">
+      <i class="fas fa-wand-magic-sparkles"></i>
+      <span>Automatically transposed <strong>+${totalN} semitone${totalN>1?'s':''}</strong> so every chord below is open and barre-free! 🎉</span>
+    </div>`;
+  } else {
+    ib.innerHTML = `<div class="info-banner banner-green">
+      <i class="fas fa-circle-check"></i>
+      <span>Great news — this song is <strong>already playable without bar chords</strong> in its original key!</span>
+    </div>`;
+  }
+
+  // Transpose counter display
+  const manual = manualExtra > 0 ? `+${manualExtra}` : manualExtra < 0 ? `${manualExtra}` : '±0';
+  $('t-count').textContent = manual === '±0' ? '±0' : manual;
+
+  // Chord chips
+  const displayN = impossible ? 0 : totalN;
+  const displayChords = allChords.map(c => transposeChord(c, displayN));
+  $('chord-chips').innerHTML = [...new Set(displayChords)]
+    .map(c => `<div class="chip${isBarChord(c) ? ' bar-chord' : ''}">${c}</div>`)
+    .join('');
+
+  // Lyrics
+  const finalContent = applyTranspositionToContent(content, displayN);
+  $('lyrics-wrap').innerHTML = renderContent(finalContent);
+
+  // UG link
+  $('ug-btn').onclick = () => tabUrl ? window.open(tabUrl, '_blank') : toast('No source URL', 'info');
+
+  // Add to recent
+  addRecent({ title, artist, query: `${title} ${artist}` });
+
+  goScreen('results');
+}
+
+/* ─────────────────────────────────────────────
+   MANUAL TRANSPOSE CONTROLS
+───────────────────────────────────────────── */
+
+$('t-up').addEventListener('click', () => {
+  if (!_currentSong) return;
+  _manualOffset = (_manualOffset + 1 + 12) % 12;
+  processAndDisplay(_currentSong, _manualOffset);
+});
+
+$('t-down').addEventListener('click', () => {
+  if (!_currentSong) return;
+  _manualOffset = ((_manualOffset - 1) + 12) % 12;
+  processAndDisplay(_currentSong, _manualOffset);
+});
+
+/* ─────────────────────────────────────────────
+   SHARE
+───────────────────────────────────────────── */
+
+$('share-btn').addEventListener('click', () => {
+  if (!_currentSong) return;
+  const { title, artist } = _currentSong;
+  const text = `Check out chords for "${title}" by ${artist} on ChordFinder!`;
+  if (navigator.share) {
+    navigator.share({ title: `${title} chords`, text }).catch(()=>{});
+  } else {
+    navigator.clipboard?.writeText(text).then(() => toast('Copied to clipboard!', 'success'));
+  }
+});
+
+/* ─────────────────────────────────────────────
+   RECENT SEARCHES
+───────────────────────────────────────────── */
+
+let _recent = [];
+try { _recent = JSON.parse(localStorage.getItem('cf-recent') || '[]'); } catch(e){}
+
+function addRecent(item) {
+  _recent = _recent.filter(r => r.title !== item.title);
+  _recent.unshift(item);
+  _recent = _recent.slice(0, 6);
+  try { localStorage.setItem('cf-recent', JSON.stringify(_recent)); } catch(e) {}
+  renderRecent();
+}
+
+function renderRecent() {
+  const box = $('recent-box'), list = $('recent-list');
+  if (_recent.length === 0) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  list.innerHTML = _recent.map(it => `
+    <div class="recent-item" onclick="findAndShow(${JSON.stringify(it.title + ' ' + it.artist)})">
+      <i class="fas fa-clock recent-icon"></i>
+      <div class="recent-info">
+        <div class="recent-title">${esc(it.title)}</div>
+        <div class="recent-artist">${esc(it.artist)}</div>
+      </div>
+      <i class="fas fa-chevron-right recent-chevron"></i>
+    </div>`).join('');
+}
+
+/* ─────────────────────────────────────────────
+   SCREEN NAVIGATION
+───────────────────────────────────────────── */
+
+const SCREENS = ['search-screen','loading-screen','results-screen','listening-screen'];
+
+function goScreen(name) {
+  const id = {
+    search: 'search-screen', loading: 'loading-screen',
+    results: 'results-screen', listening: 'listening-screen'
+  }[name];
+  SCREENS.forEach(s => {
+    const el = document.getElementById(s);
+    if (s === id) { el.classList.remove('hidden','slide-out-left'); el.scrollTop = 0; }
+    else          { el.classList.add('hidden'); }
+  });
+}
+
+function setLoad(title, sub) {
+  $('load-title').textContent = title;
+  $('load-sub').textContent   = sub;
+}
+
+function setListenStatus(msg) {
+  $('listen-status').textContent = msg;
+}
+
+/* ─────────────────────────────────────────────
+   TOAST
+───────────────────────────────────────────── */
+
+let _toastTimer = null;
+function toast(msg, type = '') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { t.classList.remove('show'); }, 3600);
+}
+
+/* ─────────────────────────────────────────────
+   UTILITY
+───────────────────────────────────────────── */
+
+function $(id) { return document.getElementById(id); }
+
+/* ─────────────────────────────────────────────
+   EVENT WIRING
+───────────────────────────────────────────── */
+
+// Search
+$('find-btn').addEventListener('click', () => {
+  const q = $('search-input').value.trim();
+  q ? findAndShow(q) : toast('Enter a song name first', 'error');
+});
+$('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const q = $('search-input').value.trim();
+    q ? findAndShow(q) : toast('Enter a song name first', 'error');
+  }
+});
+
+// Mic
+$('mic-btn').addEventListener('click', startVoiceSearch);
+$('voice-cancel').addEventListener('click', stopVoiceSearch);
+
+// Shazam
+$('shazam-btn').addEventListener('click', () => {
+  goScreen('listening');
+  setListenStatus('Hold your phone near the music');
+  startListening();
+});
+$('cancel-listen-btn').addEventListener('click', () => {
+  stopListening();
+  goScreen('search');
+});
+
+// Back
+$('back-btn').addEventListener('click', () => goScreen('search'));
+
+/* ─────────────────────────────────────────────
+   SERVICE WORKER (PWA offline support)
+───────────────────────────────────────────── */
+
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'chordfinder-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/ChordFinder.html'])));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+}
+
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+
+renderRecent();
+goScreen('search');
+console.log('🎸 ChordFinder PWA ready!');
+</script>
+</body>
+</html>
